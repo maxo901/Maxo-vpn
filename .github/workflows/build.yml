@@ -1,5 +1,7 @@
 name: Build MAXO
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,9 +16,20 @@ jobs:
       - name: Download Xray core
         run: |
           mkdir -p app/libs
-          curl -fL -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
-      - run: gradle assembleRelease --no-daemon
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/*.apk MAXO.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: MAXO-apk, path: MAXO.apk }
+          curl -fL --retry 3 -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
+          unzip -tq app/libs/libv2ray.aar
+      - name: Build for arm64 only (smaller APK)
+        run: |
+          sed -i "s/, 'armeabi-v7a'//" app/build.gradle
+          gradle assembleRelease --no-daemon
+      - name: Check APK
+        run: |
+          cp app/build/outputs/apk/release/*.apk MAXO.apk
+          unzip -tq MAXO.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify MAXO.apk
+          ls -l MAXO.apk
+          sha256sum MAXO.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "maxo-${{ github.run_number }}" MAXO.apk --title "MAXO ${{ github.run_number }}" --notes "Size $(stat -c %s MAXO.apk) bytes"
