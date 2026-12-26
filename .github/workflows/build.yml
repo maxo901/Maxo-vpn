@@ -18,10 +18,8 @@ jobs:
           mkdir -p app/libs
           curl -fL --retry 3 -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar
           unzip -tq app/libs/libv2ray.aar
-      - name: Build for arm64 only (smaller APK)
-        run: |
-          sed -i "s/, 'armeabi-v7a'//" app/build.gradle
-          gradle assembleRelease --no-daemon
+      - name: Build (arm64 + armeabi-v7a, one APK that installs on any phone)
+        run: gradle assembleRelease --no-daemon
       - name: Check APK
         run: |
           cp app/build/outputs/apk/release/*.apk MAXO.apk
